@@ -415,4 +415,25 @@ export const claims = [
     risk: 'low',
     riskText: 'False confidence either way. Buy from trusted sources and read labels.',
   },
+  {
+    topic: 'Infections',
+    claim: 'Herbal parasite cleanses (wormwood, black walnut, clove) clear worms everyone is carrying.',
+    evidence: 'Most people in clean-water countries do not have worms. Cleanses have not been shown to clear real infections, and high-dose wormwood contains thujone, which can cause seizures and kidney damage.',
+    risk: 'medium',
+    riskText: 'A real worm infection goes untreated, and wormwood overdose can cause seizures. A stool test and a prescribed medicine (e.g. albendazole) work.',
+  },
+  {
+    topic: 'Eyes',
+    claim: 'Homemade herbal eye drops or eyewashes soothe the eyes and can dissolve cataracts.',
+    evidence: 'Homemade liquids are not sterile. No drop or wash dissolves a cataract; cataract surgery is safe and effective.',
+    risk: 'high',
+    riskText: 'Non-sterile drops can cause eye infections that lead to permanent sight loss.',
+  },
+  {
+    topic: 'Kidneys',
+    claim: 'Stone root or gravel root juice dissolves kidney stones.',
+    evidence: 'No herb is shown to dissolve an existing stone. Gravel root (Eupatorium) contains pyrrolizidine alkaloids that can damage the liver.',
+    risk: 'medium',
+    riskText: 'A blocked kidney can be damaged or infected while waiting, and the herb can harm the liver.',
+  },
 ];
