@@ -274,26 +274,33 @@ function toggleDone(id) {
   store.set('habits', habits);
   buzz(adding ? 14 : 6);
   const p = principles.find((x) => x.id === id);
-  if (adding && p) toast(`${p.letter} · ${p.name} bloomed`);
+  if (adding && p) toast(`${p.letter} · ${p.name} lit`);
   if (adding && !p) toast('Ritual planted 🌱');
   renderToday();
   if (adding && before < principles.length && pillarsOpen([...set]) === principles.length) {
-    toast('Full bloom! All nine pillars today ✿');
+    toast('Full ring! All nine pillars lit today ✿');
     petalRain();
   }
 }
 
 /* ---------- Bloom ---------- */
-const PETAL = 'M0,-34 C30,-52 44,-112 0,-150 C-44,-112 -30,-52 0,-34 Z';
+// Living ring: nine arcs around a sprout; each arc lights as its pillar is lived.
 function buildBloom() {
-  const step = 360 / principles.length;
-  $('#bloom').innerHTML = principles
-    .map((p, i) => {
-      const a = i * step;
-      return `<g transform="rotate(${a})"><g class="petal" data-id="${p.id}" style="--c:${p.color}" tabindex="0" role="button" aria-label="${p.name}">
-        <path d="${PETAL}" /><text x="0" y="-104" transform="rotate(${-a} 0 -104)">${p.letter}</text></g></g>`;
-    })
-    .join('');
+  const n = principles.length, R = 118, gap = 7;
+  const pt = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return [Math.cos(a) * r, Math.sin(a) * r]; };
+  const arcs = principles.map((p, i) => {
+    const a0 = i * 360 / n + gap / 2, a1 = (i + 1) * 360 / n - gap / 2, mid = (a0 + a1) / 2;
+    const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R), [tx, ty] = pt(mid, R + 28);
+    return `<g class="petal" data-id="${p.id}" style="--c:${p.color};--i:${i}" tabindex="0" role="button" aria-label="${p.name}">
+      <path class="arc-hit" d="M${x0.toFixed(1)},${y0.toFixed(1)} A${R},${R} 0 0 1 ${x1.toFixed(1)},${y1.toFixed(1)}" />
+      <path class="arc-track" d="M${x0.toFixed(1)},${y0.toFixed(1)} A${R},${R} 0 0 1 ${x1.toFixed(1)},${y1.toFixed(1)}" />
+      <path class="arc-fill" pathLength="100" d="M${x0.toFixed(1)},${y0.toFixed(1)} A${R},${R} 0 0 1 ${x1.toFixed(1)},${y1.toFixed(1)}" />
+      <text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${p.letter}</text></g>`;
+  }).join('');
+  $('#bloom').innerHTML = `<circle class="ring-orbit" r="94" />
+    <circle class="ring-firefly" r="3.5" cx="0" cy="-94" />
+    <g class="ring-sprout"><path d="M0,40 C0,20 0,8 0,-6" /><path class="leaf" d="M0,12 C-20,8 -26,-8 -20,-14 C-8,-10 -2,0 0,12Z" /><path class="leaf" d="M0,2 C18,-2 24,-18 18,-24 C6,-20 1,-10 0,2Z" /></g>
+    ${arcs}`;
 }
 buildBloom();
 function bloomClick(e) {
@@ -391,7 +398,7 @@ function renderToday() {
     el.classList.toggle('key', goal.laws.includes(el.dataset.id));
   });
   const core = $('#bloom-core');
-  core.innerHTML = `<div><strong>${open}/9</strong><small>${open === 9 ? 'Full bloom' : 'pillars'}</small></div>`;
+  core.innerHTML = `<div><strong>${open}/9</strong><small>${open === 9 ? 'Full ring' : 'pillars'}</small></div>`;
   core.classList.toggle('full', open === 9);
 
   $('#pillar-strip').innerHTML = principles
@@ -480,6 +487,13 @@ function foundHtml(m) {
   if (!m.found?.length) return '';
   return `<div class="found"><div class="found-head">📚 Found in the app${m.local ? '' : ' · answered from these first'}</div>
     <div class="found-chips">${m.found.map((f) => `<button class="found-chip t-${f.type}" data-found="${f.type}:${f.key}"><span>${f.icon}</span><b>${escapeHtml(f.title.length > 48 ? `${f.title.slice(0, 46)}…` : f.title)}</b><small>${FOUND_LABEL[f.type]}</small></button>`).join('')}</div></div>`;
+}
+const SHELVES = [['remedy', 'Remedies'], ['recipe', 'Recipes'], ['skill', 'Skills'], ['pillar', 'Pillars'], ['claim', 'Claims']];
+function sweepHtml(hits) {
+  const n = (t) => hits.filter((h) => h.type === t).length;
+  return `<div class="sweep"><div class="sweep-head"><span class="orb"></span>Searching the cabinet</div>
+    ${SHELVES.map(([t, l], i) => `<div class="sweep-row" style="--d:${i * 160}ms"><span>${l}</span><i><b style="--w:${n(t) ? Math.min(100, 30 + n(t) * 22) : 6}%"></b></i><em>${n(t) || '—'}</em></div>`).join('')}
+    <div class="sweep-foot"><span class="typing"><i></i><i></i><i></i></span>${hits.length ? 'Answering from these first' : 'Nothing in the app · looking beyond'}</div></div>`;
 }
 function openFound(ref) {
   const [type, key] = ref.split(/:(.*)/s);
@@ -598,12 +612,13 @@ $('#chat-form').addEventListener('submit', async (e) => {
   }
 
   renderChat();
-  const pending = addBubble('assistant', '<span class="typing"><i></i><i></i><i></i></span>');
+  // Search the app's own knowledge first; the AI is told to answer from it.
+  const hits = searchApp(text);
+  const pending = addBubble('assistant', sweepHtml(hits));
+  pending.classList.add('sweep-bubble');
   const form = $('#chat-form');
   form.classList.add('busy');
   try {
-    // Search the app's own knowledge first; the AI is told to answer from it.
-    const hits = searchApp(text);
     const found = hits.map(({ type, key, title, icon }) => ({ type, key, title, icon }));
     const messages = thread.messages.filter((m) => !m.urgent).map(({ role, text: t }) => ({ role, text: t }));
     let data;
@@ -804,7 +819,8 @@ let favourites = store.get('favourites', []);
 
 function meter(r) {
   const ev = EVIDENCE[r.evidence];
-  return `<span class="meter ${ev.cls}" title="${ev.label}"><span><i></i><i></i><i></i></span><small>${ev.label}</small></span>`;
+  const g = { 'ev-strong': 'A', 'ev-some': 'B', 'ev-trad': 'C' }[ev.cls] || '·';
+  return `<span class="meter seal-wrap ${ev.cls}" title="${ev.label}"><span class="seal">${g}</span><small>${ev.label}</small></span>`;
 }
 
 // Compact recipe-card tile; tapping it grows into the detail sheet.
@@ -1180,6 +1196,40 @@ function usesBox(r) {
       ${rel.length ? `<div class="gp-related"><h3>Also in the remedy library</h3><div>${rel.map((x) => `<button class="chip" data-relrem="${remedies.indexOf(x)}">${x.name}</button>`).join('')}</div></div>` : ''}
     </section>`;
 }
+
+const escapeAttr = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+// Glass vessel that fills with the recipe's colour; steam rises off hot drinks.
+function pourSvg(c, r) {
+  const hot = ['tea', 'kitchen', 'steam'].includes(c.id);
+  const steam = hot ? '<g class="steam"><path d="M48 30 q-6-10 2-20"/><path d="M60 28 q-6-10 2-20"/><path d="M72 30 q-6-10 2-20"/></g>' : '';
+  return `<svg viewBox="0 0 120 120" class="pour" aria-hidden="true" style="--c:${c.color}">
+    <defs><clipPath id="pour-clip"><path d="M30 38 h60 l-6 62 q-1 8-9 8 h-30 q-8 0-9-8z"/></clipPath></defs>
+    ${steam}
+    <g clip-path="url(#pour-clip)"><g class="pour-fill"><path class="pour-wave" d="M0 70 q15 -6 30 0 t30 0 t30 0 t30 0 t30 0 v60 h-150z"/></g></g>
+    <path class="pour-glass" d="M30 38 h60 l-6 62 q-1 8-9 8 h-30 q-8 0-9-8z"/>
+    <path class="pour-shine" d="M38 46 l4 50"/>
+    ${r.emoji ? `<text x="60" y="84" class="pour-emoji">${r.emoji}</text>` : ''}
+  </svg>`;
+}
+// Scale every number in a quantity ("1–2 tbsp", "½ cup", "250 ml") by n.
+const FRAC = { '¼': .25, '½': .5, '¾': .75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': .125 };
+function fmtNum(v) {
+  if (v >= 20) return String(Math.round(v));
+  const w = Math.floor(v), f = v - w;
+  const near = [[0, ''], [.125, '⅛'], [.25, '¼'], [1 / 3, '⅓'], [.5, '½'], [2 / 3, '⅔'], [.75, '¾'], [1, '']].reduce((a, b) => (Math.abs(b[0] - f) < Math.abs(a[0] - f) ? b : a));
+  const whole = near[0] === 1 ? w + 1 : w;
+  return `${whole || (near[1] ? '' : '0')}${near[1]}`;
+}
+function scaleQty(q, n) {
+  if (n === 1) return q;
+  return q.replace(/(\d+(?:\.\d+)?)?\s?([¼½¾⅓⅔⅛])|(\d+)\/(\d+)|\d+(?:\.\d+)?/g, (m, w, uf, a, b) => {
+    let v;
+    if (uf) v = (w ? parseFloat(w) : 0) + FRAC[uf];
+    else if (a) v = a / b;
+    else v = parseFloat(m);
+    return fmtNum(v * n);
+  });
+}
 function recipePage(r) {
   const c = catById[r.cat];
   const saved = savedRecipes.includes(r.id);
@@ -1190,7 +1240,7 @@ function recipePage(r) {
         <h2 id="gp-title">${r.name}</h2>
         <p class="gp-tagline">${r.tagline}</p>
       </div>
-      <div class="gp-art">${r.emoji ? `<span class="gp-emoji">${r.emoji}</span>` : vesselSvg(c.vessel, c.color)}</div>
+      <div class="gp-art">${pourSvg(c, r)}</div>
     </header>
     <div class="gp-paper" style="--c:${c.color}">
       <p class="gp-intro">${r.intro}</p>
@@ -1198,12 +1248,12 @@ function recipePage(r) {
       <div class="gp-facts"><span><b>Makes</b>${r.makes}</span><span><b>Time</b>${r.time}</span><span><b>Keeps</b>${r.keeps}</span><span><b>Evidence</b>${EV_LABEL[r.evidence]}</span></div>
       <div class="gp-cols">
         <section class="gp-box gp-ingredients">
-          <h3>Ingredients</h3>
-          <ul>${r.ingredients.map(([qty, item]) => `<li><b>${qty}</b><span>${item}</span></li>`).join('')}</ul>
+          <h3>Ingredients <span class="batch" role="group" aria-label="Batch size"><button data-batch="-1" aria-label="Smaller batch">−</button><output data-batchn>×1</output><button data-batch="1" aria-label="Bigger batch">+</button></span></h3>
+          <ul>${r.ingredients.map(([qty, item]) => `<li><b data-qty="${escapeAttr(qty)}">${qty}</b><span>${item}</span></li>`).join('')}</ul>
         </section>
         <section class="gp-instructions">
           <h3>Instructions</h3>
-          <ol>${r.steps.map((s, i) => `<li style="--d:${i * 70}ms">${s}</li>`).join('')}</ol>
+          <ol class="tickable">${r.steps.map((s, i) => `<li style="--d:${i * 70}ms" tabindex="0">${s}</li>`).join('')}</ol>
         </section>
       </div>
       ${r.notes ? `<section class="gp-box gp-notes"><h3>Notes</h3><p>${r.notes}</p></section>` : ''}
@@ -1245,6 +1295,17 @@ document.addEventListener('click', (e) => {
 });
 $('#gsheet').addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) return closeGuidePage();
+  const bt = e.target.closest('[data-batch]');
+  if (bt) {
+    const box = bt.closest('.gp-ingredients');
+    const n = Math.min(6, Math.max(1, (Number(box.dataset.n) || 1) + Number(bt.dataset.batch)));
+    box.dataset.n = n;
+    box.querySelector('[data-batchn]').textContent = `×${n}`;
+    box.querySelectorAll('[data-qty]').forEach((b) => { b.textContent = scaleQty(b.dataset.qty, n); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); });
+    return buzz(6);
+  }
+  const step = e.target.closest('.tickable li');
+  if (step) { step.classList.toggle('done'); return buzz(6); }
   const rel = e.target.closest('[data-relrem]');
   if (rel) { $('#gsheet').hidden = true; return openRemedy(Number(rel.dataset.relrem)); }
   const save = e.target.closest('[data-rsave]');

@@ -2,8 +2,8 @@
   "appId": "com.naturalremedyadvisor.app",
   "appName": "Natural Remedy Advisor",
   "webDir": "dist",
-  "backgroundColor": "#0f2a22",
+  "backgroundColor": "#0E1712",
   "android": {
-    "backgroundColor": "#0f2a22"
+    "backgroundColor": "#0E1712"
   }
 }
